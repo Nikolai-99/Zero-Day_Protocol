@@ -196,7 +196,7 @@ Zero-Day_Protocol/
 
 ---
 
-## 📋 Pirámide de Pruebas, Integración Continua y Cobertura (Evaluación Final)
+## 📋 Pirámide de Pruebas, Integración Continua y Cobertura
 
 El proyecto consolida una **arquitectura de aseguramiento de calidad automatizada en GitHub Actions** bajo el estándar **ISO/IEC/IEEE 29119**, sumando **124 pruebas automatizadas** en verde. El dominio troncal implementado en Python puro e inmutable (`@dataclass(frozen=True)` en [`backend/services/game_rules.py`](backend/services/game_rules.py)) se complementa con la verificación formal de contratos HTTP de la API REST ([`backend/routers/rules.py`](backend/routers/rules.py)), pruebas de interfaz extremo a extremo con Playwright, y pruebas no funcionales de rendimiento, seguridad y privacidad en [`NO-FUNCIONALES.md`](NO-FUNCIONALES.md):
 
@@ -259,71 +259,6 @@ uv run pytest
 # 5. Ejecución selectiva de pruebas no funcionales y de seguridad
 uv run pytest tests/non_functional
 ```
-
-> [!NOTE]
-> Para conocer la matriz de trazabilidad ISO/IEC 25010, la justificación de diagnósticos y el registro estructurado de hallazgos de auditoría, consulte el documento [`CALIDAD.md`](CALIDAD.md).
-> Para revisar el diseño formal de casos de prueba (Particiones de Equivalencia, BVA y Tablas de Decisión), consulte [`DISENO-DE-CASOS.md`](DISENO-DE-CASOS.md) y [`PLAN-DE-PRUEBAS.md`](PLAN-DE-PRUEBAS.md).
-> Para auditar las mediciones de latencia, defensas de inyección SQL/XSS y privacidad según la Ley 21.719, consulte [`NO-FUNCIONALES.md`](NO-FUNCIONALES.md).
-
----
-
-## 🤖 Uso de IA o Agentes
-
-En cumplimiento riguroso de los lineamientos de transparencia de las Evaluaciones Prácticas 1 y 2, y de la **Evaluación Final (Sección 3.E)**:
-
-### 1. Herramientas Utilizadas y Propósito (FeedBack de implementación)
-- **Herramienta:** **Antigravity CLI** con modelos fundacionales de Google DeepMind.
-- **Para qué se usó:**
-  - Desacoplamiento de las 5 reglas de negocio hacia módulos de dominio puro en Python (`game_rules.py`).
-  - Migración a modelos SQLAlchemy 2.0 (`Mapped[T]`) y resolución de inconsistencias de tipado estático con `pyrefly`.
-  - Configuración y conformidad de linter con `ruff` (reglas E, F, W, I) con cero diagnósticos silenciados.
-  - Implementación de la batería de 124 pruebas en `pytest` (cobertura nominal, frontera, excepciones, E2E y no funcionales).
-  - Estructuración de la documentación de calidad ISO/IEC 25010 en `CALIDAD.md` y diseño formal de casos en `DISENO-DE-CASOS.md`.
-
-### 2. Qué Revisó y Corrigió el Desarrollador (Errores y Límites Detectados)
-Durante el ciclo de desarrollo interactivo, el criterio humano detectó y corrigió las siguientes propuestas iniciales subóptimas del agente:
-1. **Límite en el Ciclo de Vida de Sesión:** El agente propuso inicialmente regenerar un operador aleatorio nuevo dentro de `reset()` al regresar al menú principal. El desarrollador detectó que al pausar y volver al menú el jugador perdía su identidad y nombre registrado; corrigió la lógica preservando `userId`, `username` e `isNamed` de manera recurrente hasta cerrar la aplicación o renombrarse.
-2. **Límite en la Persistencia de Puntuación:** El agente originalmente planteó sincronizar la puntuación únicamente en los eventos terminales `GAMEOVER` y `VICTORY`. El desarrollador identificó que si el jugador salía o abortaba a mitad de partida (`Abort & Return`), los puntos de los enemigos eliminados en esa ronda se perdían; corrigió la arquitectura introduciendo sincronización incremental recurrente por delta (`delta = score - savedScore`) en tiempo real y al salir.
-3. **Colisión de Identidad al Renombrar:** El agente propuso reutilizar el `candidate_id` sin validar si ya existía en la base de datos, mutando el nombre del usuario previo. El desarrollador corrigió la regla para que al ingresar un nombre nuevo se asigne un nuevo ID independiente, preservando la identidad anterior y permitiendo restaurar el ID histórico solo si el nombre coincide exactamente.
-
-### 3. Caso Completo de Revisión Adversarial (Productor — Auditor — Árbitro)
-- **Propuesta del Agente Productor:** El agente implementó inicialmente las pruebas de integración en `tests/test_api_rules.py` (actualmente modularizadas en `tests/integration/test_api_rules.py`) ejecutándose directamente contra el archivo de base de datos local `zero_day_protocol.db`.
-- **Objeción del Agente Auditor:** El auditor señaló que correr la suite de pruebas contra la base de datos real provocaba contaminación de datos (*data pollution*), dejando usuarios efímeros de prueba (`Hero_...`, `Op_...`) en la tabla de clasificación del juego real, comprometiendo la reproducibilidad de la evaluación y la persistencia del usuario.
-- **Decisión y Arbitraje del Desarrollador:** El desarrollador dictaminó desacoplar completamente la suite de pruebas del archivo físico, configurando una base de datos SQLite en memoria (`sqlite:///:memory:` con `StaticPool`) mediante `dependency_overrides[get_db]` en `tests/integration/conftest.py`. Esto aisló al 100% las pruebas automatizadas, aceleró la suite a 0.5 segundos y conservó la base de datos de producción limpia y con integridad referencial.
-
-### 4. Auditoría de Casos de Prueba Propuestos por el Agente (Evaluación Parcial 2 - Sección 3.E)
-En cumplimiento estricto del criterio de criterio frente al agente de la EP2:
-* **Casos Propuestos por el Agente y ACEPTADOS por el Desarrollador en la EP2:**
-  1. *Rechazo estricto con HTTP 422 en esquemas Pydantic:* El agente propuso un caso de prueba de contrato que envía un `user_id` sin el campo `username` a `/api/users`, verificando que la API consumible responda con `422 Unprocessable Entity` y el detalle estructurado de validación (`test_post_user_missing_required_fields_returns_422`), blindando la API ante el Defecto 2 de la verificación en vivo.
-  2. *Verificación E2E de la Terminal de Inyección / Hacking Quiz:* El agente propuso un flujo completo con Playwright (`test_e2e_hacking_quiz_modal_interaction_and_rewards`) que interactúa con la ventana modal del Quiz, selecciona un exploit y valida la entrega de escudos Matrix y puntos en el DOM de la aplicación web.
-  3. *Aislamiento dinámico de BD en Playwright:* El agente propuso parametrizar `DATABASE_URL` hacia una base temporal aislada en `tests/e2e/conftest.py`, evitando la polución de `zero_day_protocol.db`.
-* **Casos Propuestos por el Agente y DESCARTADOS CON FUNDAMENTO por el Desarrollador en la EP2:**
-  1. *Aserción de coordenadas de mallas 3D en Playwright:* El agente propuso escribir una prueba E2E que calculara las coordenadas X, Y, Z de las partículas y mallas de los virus en el Canvas de WebGL mediante capturas periódicas.  
-     **Fundamento del rechazo:** Caso descartado por ser técnicamente inviable e inestable (*flaky test*). La emulación por software de WebGL en entornos headless de Chromium no garantiza sincronización de microsegundos a 60 FPS, generando falsos negativos. El desarrollador descartó la inspección del Canvas y redirigió la prueba a la verificación determinista en el DOM del HUD reactivo (`System Status`, `HP 100%`, `Shield Matrix`) y la terminal del Quiz.
-  2. *Prueba unitaria con Oleada negativa (`wave = -5`) en `ScoreRules`:* El agente propuso escribir una prueba unitaria pasando oleadas negativas a la fórmula aritmética.  
-     **Fundamento del rechazo:** Caso descartado por redundancia entre capas. La precondición de entrada está rígidamente asegurada por el esquema Pydantic en FastAPI (`Field(ge=1)`) y por el store de Zustand en el cliente. Escribir pruebas repetitivas de lo mismo en múltiples capas viola el principio de la pirámide de testing (*"tres copias de lo mismo no hacen una pirámide"*).
-
-### 5. Balance del Módulo y Criterio Técnico del Desarrollador (Evaluación Final - Requisito E)
-* **Qué tareas se delegaron al agente:**
-  1. Refactorización sintáctica y estricta tipificación de modelos SQLAlchemy 2.0 (`Mapped[T]`) y esquemas Pydantic.
-  2. Generación combinatoria rápida de datos para particiones de equivalencia y tablas de decisión en tests unitarios.
-  3. Estructuración del arnés de automatización en GitHub Actions (`.github/workflows/ci.yml`).
-* **Qué se auditó rigurosamente de parte del desarrollador:**
-  1. Que ninguna prueba tocara la base de datos real `zero_day_protocol.db` (aislamiento con base en memoria).
-  2. Que los umbrales de latencia y rendimiento de `NO-FUNCIONALES.md` fueran fijados con base técnica *antes* de medir.
-  3. Que el modelo de datos cumpliera estrictamente la Ley 21.719 chilena sin almacenar información de identificación personal.
-  4. Que la interacción de Playwright fuera determinista en el DOM y no sobre mallas WebGL volátiles.
-* **Qué propuestas erróneas hizo un agente durante el módulo:**
-  1. *Aserción de mallas y coordenadas 3D en Playwright:* El agente intentó comparar posiciones de vértices en el Canvas WebGL; fue rechazado por provocar pruebas inestables (*flaky tests*) en runners de CI sin GPU.
-  2. *Reutilización de ID de candidato al renombrar:* El agente intentó reciclar el candidate_id sin validar si ya existía en la base de datos, mutando el usuario previo. Fue rechazado y corregido para generar un UUID nuevo si el nombre no coincide exactamente.
-  3. *Auto-pausa oculta tras completar el Quiz:* El agente acopló el cierre del modal de hacking a la pausa general, congelando el movimiento hasta presionar Escape. El desarrollador desacopló ambos estados en `GameScene.tsx`.
-* **Qué decisiones técnicas del proyecto corresponden enteramente al desarrollador:**
-  1. La adopción de la arquitectura 100% offline con ruedas locales en `vendor/wheels/` para garantizar reproducibilidad en cualquier entorno sin internet.
-  2. La regla de mitigación con escudos Matrix exclusivos para los modos Hacking e Impossible, manteniendo el modo Normal basado en barra de vida clásica.
-  3. La sustitución de `npm install` por `npm ci` para garantizar la inmutabilidad matemática del `package-lock.json`.
-  4. La selección de la Ley 21.719 como marco de privacidad y la directiva de cero recolección de PII.
-
----
 
 ## 🚀 Cómo Iniciar el Juego
 
